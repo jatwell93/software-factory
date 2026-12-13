@@ -224,6 +224,7 @@ review_bot_checks:
 Notes:
 
 - A public repository needs an Actions policy that allows `pull_request_target` and `issue_comment` for `ocr-review.yml` (Settings, Actions, Policies). GitHub blocks `pull_request_target` by default in public repositories since 2 December 2026.
+- OCR reviews a pull request only when its head is in the same repository as its base. A fork's pull request is skipped, so a stranger cannot spend your LLM quota; the workflow never runs a fork's code either way. A trigger comment from an owner, member or collaborator still reviews a fork's pull request.
 - OCR is pinned to a commit SHA and a CLI version in the reusable workflow, so a new release changes nothing until the factory moves the pin. Nothing from the pull request is checked out or run, and OCR takes no rules file from the PR.
 - `github-actions` counts as having posted on any workflow comment, not only OCR's. The `review_bot_checks` entry keeps a clean pull request from waiting, but it does not prove OCR ran: look at the check.
 - A finding OCR posts after the owner merged does not open a late-comment issue, because the factory ignores `github-actions[bot]` there.

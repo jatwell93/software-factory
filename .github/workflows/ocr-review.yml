@@ -44,8 +44,14 @@ jobs:
     name: OCR review
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # A PR event reviews only a PR from this repository: a fork's PR would spend the
+    # owner's LLM quota. `github.repository` is the calling repo, so each project
+    # guards its own base. A comment is a person with write access asking for it.
     if: |
-      github.event_name == 'pull_request_target'
+      (
+        github.event_name == 'pull_request_target'
+        && github.event.pull_request.head.repo.full_name == github.repository
+      )
       || (
         github.event_name == 'issue_comment'
         && github.event.issue.pull_request

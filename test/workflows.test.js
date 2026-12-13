@@ -379,7 +379,11 @@ test('ocr-review: the primary may fail, the fallback runs then, and OCR_PROVIDER
 
 test('ocr-review reviews on PR events, or on a trigger comment from a person with write access', () => {
   const condition = OCR.jobs.review.if;
-  assert.match(condition, /github\.event_name == 'pull_request_target'/);
+  // A fork's PR would spend the owner's quota: only a PR from the calling repo is reviewed.
+  assert.match(
+    condition,
+    /github\.event_name == 'pull_request_target'\s+&& github\.event\.pull_request\.head\.repo\.full_name == github\.repository/,
+  );
   assert.match(condition, /comment\.user\.type != 'Bot'/);
   assert.match(condition, /OWNER.*MEMBER.*COLLABORATOR/);
   assert.match(condition, /startsWith\(github\.event\.comment\.body, '\/open-code-review'\)/);
