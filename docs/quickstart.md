@@ -41,7 +41,7 @@ From the root of your project, on a branch (not `main`):
 node "$FACTORY_DIR/scripts/factory-init.js"
 ```
 
-It detects your stack, your owner and default branch, and your CI workflow names, then writes `factory.config.yml`, six caller workflows pinned to the factory commit, the agent skills for your spec framework (five for OpenSpec, two for PAUL), a block in `AGENTS.md` and the git hooks; runs the spec source's own setup; and creates the labels. It lists every file it wrote, including the ones the spec source's setup created. It also checks your CI (see [the CI audit](owner-setup.md#the-ci-audit)) and prints a `warning: ci audit` line for each kind of independent check it cannot find.
+It detects your stack, your owner and default branch, and your CI workflow names, then writes `factory.config.yml`, seven caller workflows pinned to the factory commit, the agent skills for your spec framework (five for OpenSpec, two for PAUL), a block in `AGENTS.md` and the git hooks; runs the spec source's own setup; and creates the labels. It lists every file it wrote, including the ones the spec source's setup created. It also checks your CI (see [the CI audit](owner-setup.md#the-ci-audit)) and prints a `warning: ci audit` line for each kind of independent check it cannot find.
 
 If it cannot find a gate it stops and asks for one: pass `--gate "<test command>"` or `--ci-workflow "<workflow name>"`. `--dry-run` shows the plan and writes nothing. A second run changes nothing.
 

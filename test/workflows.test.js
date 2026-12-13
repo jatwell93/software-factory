@@ -15,7 +15,9 @@ const WORKFLOWS = path.join(__dirname, '..', '.github', 'workflows');
 const REF = 'a'.repeat(40);
 // The runner has its own tests (factory-workflow.test.js): it checks out the PR
 // branch and takes a secret, which the checks below forbid for the small workflows.
-const REUSABLE = CALLERS.filter((name) => name !== 'factory.yml');
+// The OCR review takes provider keys and runs a pinned third-party action that does its
+// own checkout of the trusted base: its own tests (below) pin both.
+const REUSABLE = CALLERS.filter((name) => name !== 'factory.yml' && name !== 'ocr-review.yml');
 const ciConfig = (...names) =>
   loadConfig(
     tempRoot(
@@ -249,6 +251,7 @@ test('each reusable workflow declares exactly the permissions it needs', () => {
       checks: 'read',
       statuses: 'read',
     },
+    'ocr-review.yml': { contents: 'read', 'pull-requests': 'write' },
   };
   assert.deepEqual(Object.keys(expected).sort(), [...CALLERS].sort());
   for (const [name, permissions] of Object.entries(expected)) {
@@ -321,5 +324,77 @@ test('reviews-settled ends green on the install PR: every step that needs the co
   assert.match(steps[check].run, /\[ -f factory\.config\.yml \]/);
   for (const step of steps.slice(check + 1)) {
     assert.equal(step.if, "steps.installed.outputs.present == 'true'", step.name);
+  }
+});
+
+// ---- OCR review: an independent reviewer that needs no review-bot subscription ----
+
+const OCR = readReusable('ocr-review.yml');
+const ocrSteps = steps(OCR);
+const OCR_ACTION = /^alibaba\/open-code-review@[0-9a-f]{40}$/;
+const primaryStep = ocrSteps.find((s) => s.id === 'primary');
+const fallbackStep = ocrSteps.find((s) => /fallback provider/.test(s.name));
+
+test('ocr-review pins every third-party action to a commit SHA and the CLI to a version', () => {
+  const reviews = ocrSteps.filter((s) => /^alibaba\//.test(s.uses || ''));
+  assert.equal(reviews.length, 2, 'a primary and a fallback step');
+  for (const step of ocrSteps.filter((s) => s.uses)) {
+    assert.match(step.uses, /@[0-9a-f]{40}$/, `${step.name}: a SHA, not a tag or branch`);
+  }
+  for (const step of reviews) {
+    assert.match(step.uses, OCR_ACTION, step.name);
+    assert.match(step.with.ocr_version, /^\d+\.\d+\.\d+$/, `${step.name}: a pinned CLI`);
+  }
+});
+
+test('ocr-review never checks out or runs the PR, and uses only its own secrets', () => {
+  assert.ok(!ocrSteps.some((s) => /^actions\/checkout@/.test(s.uses || '')));
+  assert.ok(!ocrSteps.some((s) => s.run), 'no shell step');
+  const text = fs.readFileSync(path.join(WORKFLOWS, 'ocr-review.yml'), 'utf8');
+  const used = [...new Set([...text.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))];
+  assert.deepEqual(used.sort(), [
+    'OCR_FALLBACK_LLM_AUTH_TOKEN',
+    'OCR_FALLBACK_LLM_URL',
+    'OCR_LLM_AUTH_TOKEN',
+    'OCR_LLM_URL',
+  ]);
+  assert.doesNotMatch(text, /head\.ref|head_ref|\brule:/, 'no PR-sourced rules file or ref');
+});
+
+test('ocr-review: the primary may fail, the fallback runs then, and OCR_PROVIDER switches', () => {
+  assert.equal(primaryStep['continue-on-error'], true);
+  assert.equal(primaryStep.if, "vars.OCR_PROVIDER != 'fallback'");
+  assert.equal(
+    fallbackStep.if,
+    "vars.OCR_PROVIDER == 'fallback' || steps.primary.outcome == 'failure'",
+  );
+  assert.equal(fallbackStep['continue-on-error'], undefined, 'a failed fallback fails the job');
+  assert.equal(primaryStep.with.llm_url, '${{ secrets.OCR_LLM_URL }}');
+  assert.equal(primaryStep.with.llm_auth_token, '${{ secrets.OCR_LLM_AUTH_TOKEN }}');
+  assert.equal(fallbackStep.with.llm_url, '${{ secrets.OCR_FALLBACK_LLM_URL }}');
+  assert.equal(fallbackStep.with.llm_auth_token, '${{ secrets.OCR_FALLBACK_LLM_AUTH_TOKEN }}');
+  assert.equal(primaryStep.with.llm_model, '${{ vars.OCR_LLM_MODEL }}');
+  assert.equal(fallbackStep.with.llm_model, '${{ vars.OCR_FALLBACK_LLM_MODEL }}');
+});
+
+test('ocr-review reviews on PR events, or on a trigger comment from a person with write access', () => {
+  const condition = OCR.jobs.review.if;
+  assert.match(condition, /github\.event_name == 'pull_request_target'/);
+  assert.match(condition, /comment\.user\.type != 'Bot'/);
+  assert.match(condition, /OWNER.*MEMBER.*COLLABORATOR/);
+  assert.match(condition, /startsWith\(github\.event\.comment\.body, '\/open-code-review'\)/);
+  const on = caller('ocr-review.yml').on;
+  assert.deepEqual(Object.keys(on).sort(), ['issue_comment', 'pull_request_target']);
+  assert.deepEqual(OCR.permissions, { contents: 'read', 'pull-requests': 'write' });
+});
+
+test('the ocr-review caller passes exactly the declared secrets, as job ocr', () => {
+  const [[id, job]] = Object.entries(caller('ocr-review.yml').jobs);
+  // The check run is named `<job id> / <job name>`: review_bot_checks refers to it.
+  assert.equal(`${id} / ${OCR.jobs.review.name}`, 'ocr / OCR review');
+  const declared = Object.keys(OCR.on.workflow_call.secrets).sort();
+  assert.deepEqual(Object.keys(job.secrets).sort(), declared);
+  for (const [name, value] of Object.entries(job.secrets)) {
+    assert.equal(value, `\${{ secrets.${name} }}`);
   }
 });
