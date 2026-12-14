@@ -1,0 +1,109 @@
+name: OCR review (reusable)
+
+# An independent AI reviewer for a PR: OpenCodeReview (alibaba/open-code-review)
+# reads the diff and posts inline comments and one summary comment as
+# github-actions[bot]. It exists so a project always has a reviewer when a paid
+# review bot lapses or runs out of quota.
+#
+# Two LLM providers, so one running dry does not leave a PR unreviewed:
+#   primary   secrets OCR_LLM_URL, OCR_LLM_AUTH_TOKEN; variables OCR_LLM_MODEL,
+#             OCR_LLM_USE_ANTHROPIC ('true' for the Anthropic protocol, else 'false')
+#   fallback  secrets OCR_FALLBACK_LLM_URL, OCR_FALLBACK_LLM_AUTH_TOKEN; variables
+#             OCR_FALLBACK_LLM_MODEL, OCR_FALLBACK_LLM_USE_ANTHROPIC
+# The fallback runs when the primary step fails. To switch without touching a
+# workflow, set the variable OCR_PROVIDER to `fallback` (fallback only), or
+# leave it unset or `primary` (primary, then fallback). The URL is the full
+# chat-completions URL, for example https://openrouter.ai/api/v1/chat/completions.
+#
+# A project calls this from a workflow that triggers on pull_request_target
+# (templates/workflows/ocr-review.yml): secrets exist for a fork's PR too. That is
+# safe only because nothing here checks out or runs the PR's code. The action
+# checks out the trusted base and fetches the head's blobs for the diff, and the
+# rules file is never taken from the PR. The factory's own scripts are not used.
+# Re-review on demand: a comment that starts with /open-code-review or
+# @open-code-review, from an owner, member or collaborator.
+
+on:
+  workflow_call:
+    secrets:
+      OCR_LLM_URL:
+        required: false
+      OCR_LLM_AUTH_TOKEN:
+        required: false
+      OCR_FALLBACK_LLM_URL:
+        required: false
+      OCR_FALLBACK_LLM_AUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    name: OCR review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A PR event reviews only a PR from this repository: a fork's PR would spend the
+    # owner's LLM quota. `github.repository` is the calling repo, so each project
+    # guards its own base. A comment is a person with write access asking for it.
+    if: |
+      (
+        github.event_name == 'pull_request_target'
+        && github.event.pull_request.head.repo.full_name == github.repository
+      )
+      || (
+        github.event_name == 'issue_comment'
+        && github.event.issue.pull_request
+        && github.event.comment.user.type != 'Bot'
+        && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+        && (
+          startsWith(github.event.comment.body, '/open-code-review')
+          || startsWith(github.event.comment.body, '@open-code-review')
+        )
+      )
+    steps:
+      # issue_comment carries no pull_request payload: read the PR's base and head.
+      - name: Get PR context
+        id: pr
+        if: github.event_name == 'issue_comment'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { data } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+            core.setOutput('base_ref', data.base.ref);
+            core.setOutput('head_sha', data.head.sha);
+
+      - name: Review with the primary provider
+        id: primary
+        if: vars.OCR_PROVIDER != 'fallback'
+        continue-on-error: true
+        uses: alibaba/open-code-review@d924178d2637413fbf924d138922a59a778c2c5a # v1.14.12
+        with:
+          ocr_version: '1.14.12'
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          llm_model: ${{ vars.OCR_LLM_MODEL }}
+          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC || 'false' }}
+          base_ref: ${{ steps.pr.outputs.base_ref }}
+          head_sha: ${{ steps.pr.outputs.head_sha }}
+          incremental: 'true'
+
+      # Runs when the primary failed (out of quota, key expired, endpoint down) or
+      # when OCR_PROVIDER is `fallback`. It fails the job if it fails too.
+      - name: Review with the fallback provider
+        if: vars.OCR_PROVIDER == 'fallback' || steps.primary.outcome == 'failure'
+        uses: alibaba/open-code-review@d924178d2637413fbf924d138922a59a778c2c5a # v1.14.12
+        with:
+          ocr_version: '1.14.12'
+          llm_url: ${{ secrets.OCR_FALLBACK_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_FALLBACK_LLM_AUTH_TOKEN }}
+          llm_model: ${{ vars.OCR_FALLBACK_LLM_MODEL }}
+          llm_use_anthropic: ${{ vars.OCR_FALLBACK_LLM_USE_ANTHROPIC || 'false' }}
+          base_ref: ${{ steps.pr.outputs.base_ref }}
+          head_sha: ${{ steps.pr.outputs.head_sha }}
+          incremental: 'true'

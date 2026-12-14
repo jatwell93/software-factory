@@ -75,7 +75,7 @@ test('upgrade moves every pin, replaces the skills and keeps a project edit to a
     assert.ok(!text.includes(OLD), name);
   }
   assert.match(fs.readFileSync(relay, 'utf8'), /# local note/);
-  assert.equal(result.files.filter((f) => f.status === 'updated').length, 6);
+  assert.equal(result.files.filter((f) => f.status === 'updated').length, 7);
   assert.deepEqual(result.warnings, []);
 });
 
@@ -154,7 +154,7 @@ test('--no-skills and --dry-run leave the files alone', () => {
   const before = workflows(second.root);
   const dry = runUpgrade({ root: second.root, ref: NEW, checkoutCommit: NEW, dryRun: true }, io);
   assert.deepEqual(workflows(second.root), before);
-  assert.equal(dry.files.filter((f) => f.status === 'updated').length, 6 + 0);
+  assert.equal(dry.files.filter((f) => f.status === 'updated').length, 7 + 0);
 });
 
 test('a missing caller is a warning and a caller that does not call the factory is skipped', () => {
@@ -203,7 +203,7 @@ test('the script reports a dry run without a diff', () => {
   main(['--ref', NEW, '--dry-run', '--no-skills'], root, (l) => lines.push(l), {
     gh: ghKnowing({ [NEW]: NEW }),
   });
-  assert.match(lines.join('\n'), /dry run: 6 file\(s\) would change/);
+  assert.match(lines.join('\n'), /dry run: 7 file\(s\) would change/);
 });
 
 test('parseArgs reads the flags and rejects the rest', () => {

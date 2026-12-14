@@ -187,6 +187,48 @@ Logins seen on real pull requests or in the vendor's documentation (confirm your
 
 For CodeRabbit, Gemini Code Assist and others, read the login from a pull request they have reviewed. Bugbot decides whether to review from the Cursor account linked to the pull request's author, and factory pull requests are authored by `claude[bot]`, so check that it reviews the first one before you list it.
 
+### An independent reviewer that needs no subscription (OCR)
+
+`init` also writes `.github/workflows/ocr-review.yml`, which runs [OpenCodeReview](https://github.com/alibaba/open-code-review) on every pull request and posts inline comments plus one summary as `github-actions[bot]`. You pay the LLM provider directly, so a lapsed review-bot subscription or an exhausted quota never leaves a pull request unreviewed. A comment that starts with `/open-code-review` from an owner, member or collaborator re-runs it on demand.
+
+It has two providers, a primary and a fallback. The fallback runs only when the primary step fails (quota gone, key expired, endpoint down). Set these under Settings, Secrets and variables, Actions:
+
+| Kind     | Name                             | Primary                                                | Fallback                   |
+| -------- | -------------------------------- | ------------------------------------------------------ | -------------------------- |
+| Secret   | `OCR_LLM_URL`                    | the full chat-completions URL                          |                            |
+| Secret   | `OCR_LLM_AUTH_TOKEN`             | the provider's API key                                 |                            |
+| Variable | `OCR_LLM_MODEL`                  | the model name                                         |                            |
+| Variable | `OCR_LLM_USE_ANTHROPIC`          | `true` for the Anthropic protocol; unset means `false` |                            |
+| Secret   | `OCR_FALLBACK_LLM_URL`           |                                                        | the same, for the fallback |
+| Secret   | `OCR_FALLBACK_LLM_AUTH_TOKEN`    |                                                        | the same                   |
+| Variable | `OCR_FALLBACK_LLM_MODEL`         |                                                        | the same                   |
+| Variable | `OCR_FALLBACK_LLM_USE_ANTHROPIC` |                                                        | the same                   |
+
+Values for two providers:
+
+| Provider             | URL                                                    | Model                                                   | Anthropic protocol |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------------------- | ------------------ |
+| Z.ai GLM Coding Plan | `https://api.z.ai/api/coding/paas/v4/chat/completions` | `glm-5.3` or `glm-5.3-flash`                            | `false`            |
+| OpenRouter           | `https://openrouter.ai/api/v1/chat/completions`        | a model id such as `vendor/name` from OpenRouter's list | `false`            |
+
+Z.ai restricts the Coding Plan to its officially supported tools. Check that a CI action is allowed under your plan before relying on it; a call outside the plan can fail with `1113 Insufficient Balance` or draw on pay-as-you-go balance.
+
+**Switching provider is a setting, not a code change.** Set the variable `OCR_PROVIDER` to `fallback` to review with the fallback provider only; delete it, or set it to `primary`, to go back to primary then fallback. To change a provider for good, replace its URL, key and model. Add `github-actions` to `review_bots` so `factory/reviews-settled` waits for OCR, and name its check so a clean pull request does not wait out the timeout:
+
+```yaml
+review_bots: [github-actions]
+review_bot_checks:
+  github-actions: ocr / OCR review
+```
+
+Notes:
+
+- A public repository needs an Actions policy that allows `pull_request_target` and `issue_comment` for `ocr-review.yml` (Settings, Actions, Policies). GitHub blocks `pull_request_target` by default in public repositories since 2 December 2026.
+- OCR reviews a pull request only when its head is in the same repository as its base. A fork's pull request is skipped, so a stranger cannot spend your LLM quota; the workflow never runs a fork's code either way. A trigger comment from an owner, member or collaborator still reviews a fork's pull request.
+- OCR is pinned to a commit SHA and a CLI version in the reusable workflow, so a new release changes nothing until the factory moves the pin. Nothing from the pull request is checked out or run, and OCR takes no rules file from the PR.
+- `github-actions` counts as having posted on any workflow comment, not only OCR's. The `review_bot_checks` entry keeps a clean pull request from waiting, but it does not prove OCR ran: look at the check.
+- A finding OCR posts after the owner merged does not open a late-comment issue, because the factory ignores `github-actions[bot]` there.
+
 ### Restricting who may start a run
 
 By default any bot may start a babysit pass. To allow only named bots, set `allowed_bots` in `factory.config.yml` (logins as in `review_bots`; the factory's own two actors stay allowed):

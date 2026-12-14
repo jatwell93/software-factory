@@ -1,0 +1,52 @@
+name: OCR review
+
+# Written by software-factory (init). Calls the factory's reusable workflow at a
+# pinned ref; change the pin with `upgrade`, not by hand. An independent AI
+# reviewer that needs no review-bot subscription. See the reusable workflow for
+# the secrets, the variables and how to switch provider (the variable OCR_PROVIDER).
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   OCR_LLM_URL, OCR_LLM_AUTH_TOKEN                    the primary provider
+#   OCR_FALLBACK_LLM_URL, OCR_FALLBACK_LLM_AUTH_TOKEN  the fallback provider
+# A public repository also needs an Actions policy that allows pull_request_target
+# and issue_comment for this file (Settings > Actions > Policies).
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# A new review replaces a stale one for the same PR. A comment that is not a
+# trigger lands in its own group, so chatting on the PR never cancels a review.
+concurrency:
+  group: >-
+    ${{
+      (
+        github.event_name == 'pull_request_target'
+        || (
+          github.event_name == 'issue_comment'
+          && github.event.issue.pull_request
+          && (
+            startsWith(github.event.comment.body, '/open-code-review')
+            || startsWith(github.event.comment.body, '@open-code-review')
+          )
+        )
+      )
+      && format('ocr-{0}', github.event.pull_request.number || github.event.issue.number)
+      || format('ocr-noop-{0}', github.run_id)
+    }}
+  cancel-in-progress: true
+
+jobs:
+  ocr:
+    uses: jatwell93/software-factory/.github/workflows/ocr-review.yml@__FACTORY_REF__
+    secrets:
+      OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
+      OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+      OCR_FALLBACK_LLM_URL: ${{ secrets.OCR_FALLBACK_LLM_URL }}
+      OCR_FALLBACK_LLM_AUTH_TOKEN: ${{ secrets.OCR_FALLBACK_LLM_AUTH_TOKEN }}
