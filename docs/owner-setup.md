@@ -189,7 +189,7 @@ For CodeRabbit, Gemini Code Assist and others, read the login from a pull reques
 
 ### An independent reviewer that needs no subscription (OCR)
 
-`init` also writes `.github/workflows/ocr-review.yml`, which runs [OpenCodeReview](https://github.com/alibaba/open-code-review) on every pull request and posts inline comments plus one summary as `github-actions[bot]`. You pay the LLM provider directly, so a lapsed review-bot subscription or an exhausted quota never leaves a pull request unreviewed. A comment that starts with `/open-code-review` from an owner, member or collaborator re-runs it on demand.
+`init` also writes `.github/workflows/ocr-review.yml` (on a project that already has the factory, `factory upgrade --ref <sha|v*> --add-missing` moves the pins and writes it in one step; then edit `review_bots` as below), which runs [OpenCodeReview](https://github.com/alibaba/open-code-review) on every pull request and posts inline comments plus one summary as `github-actions[bot]`. You pay the LLM provider directly, so a lapsed review-bot subscription or an exhausted quota never leaves a pull request unreviewed. A comment that starts with `/open-code-review` from an owner, member or collaborator re-runs it on demand.
 
 It has two providers, a primary and a fallback. The fallback runs only when the primary step fails (quota gone, key expired, endpoint down). Set these under Settings, Secrets and variables, Actions:
 

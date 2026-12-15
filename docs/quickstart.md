@@ -111,4 +111,4 @@ If nothing happens for a while, see [When it stops](factory-guide.md#when-it-sto
 - [Owner guide](owner-guide.md): the daily loop, `factory status`, weekly upkeep, swapping a review bot.
 - [The guide](factory-guide.md): the whole flow, the Autonomy block, owner tasks and what the factory will not do.
 - [Owner setup](owner-setup.md): secret, app, ruleset, approval policy, review bots.
-- `factory-upgrade.js --ref <sha|v*>` moves your pin when the factory has a new release; `doctor` tells you when the pin is a branch or an unprotected tag.
+- `factory-upgrade.js --ref <sha|v*>` moves your pin when the factory has a new release (add `--add-missing` to also write any caller workflow the release added); `doctor` tells you when the pin is a branch or an unprotected tag.
