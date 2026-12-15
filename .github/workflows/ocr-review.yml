@@ -46,11 +46,15 @@ jobs:
     timeout-minutes: 30
     # A PR event reviews only a PR from this repository: a fork's PR would spend the
     # owner's LLM quota. `github.repository` is the calling repo, so each project
-    # guards its own base. A comment is a person with write access asking for it.
+    # guards its own base. A Dependabot PR is not reviewed on its own: each review
+    # spends quota on a version bump, and the required checks already judge it (the
+    # author is the PR's, not the actor of the event). A comment is a person with
+    # write access asking for it, so `/open-code-review` still reviews one on request.
     if: |
       (
         github.event_name == 'pull_request_target'
         && github.event.pull_request.head.repo.full_name == github.repository
+        && github.event.pull_request.user.login != 'dependabot[bot]'
       )
       || (
         github.event_name == 'issue_comment'

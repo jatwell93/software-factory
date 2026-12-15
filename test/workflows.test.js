@@ -384,6 +384,11 @@ test('ocr-review reviews on PR events, or on a trigger comment from a person wit
     condition,
     /github\.event_name == 'pull_request_target'\s+&& github\.event\.pull_request\.head\.repo\.full_name == github\.repository/,
   );
+  // A Dependabot PR is skipped by author, on a PR event only: a comment can still ask for one.
+  const [prEvent, comment] = condition.split('|| (');
+  assert.match(prEvent, /github\.event\.pull_request\.user\.login != 'dependabot\[bot\]'/);
+  assert.doesNotMatch(comment, /dependabot/);
+  assert.doesNotMatch(condition, /github\.actor/, 'the author of the PR, not who triggered it');
   assert.match(condition, /comment\.user\.type != 'Bot'/);
   assert.match(condition, /OWNER.*MEMBER.*COLLABORATOR/);
   assert.match(condition, /startsWith\(github\.event\.comment\.body, '\/open-code-review'\)/);
