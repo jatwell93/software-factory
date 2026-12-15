@@ -173,6 +173,129 @@ test('a missing caller is a warning and a caller that does not call the factory 
   );
 });
 
+const gone = (root, ...names) =>
+  names.forEach((n) => fs.rmSync(path.join(root, '.github', 'workflows', n)));
+const exists = (root, name) => fs.existsSync(path.join(root, '.github', 'workflows', name));
+
+test('--add-missing writes a missing caller at the new pin, and the relay gets the project CI list', () => {
+  const { root } = initialised();
+  gone(root, 'ocr-review.yml', 'factory-ci-relay.yml');
+  const result = runUpgrade(
+    { root, ref: NEW, checkoutCommit: NEW, skills: false, addMissing: true },
+    { gh: ghKnowing({ [NEW]: NEW }) },
+  );
+  const created = result.files.filter((f) => f.status === 'created').map((f) => f.path);
+  assert.deepEqual(created.sort(), [
+    '.github/workflows/factory-ci-relay.yml',
+    '.github/workflows/ocr-review.yml',
+  ]);
+  assert.deepEqual(result.warnings, []);
+  const all = workflows(root);
+  assert.ok(all['ocr-review.yml'].includes(`ocr-review.yml@${NEW}`));
+  assert.match(all['factory-ci-relay.yml'], /- 'Test'/, 'the relay watches the project CI');
+  assert.doesNotMatch(all['factory-ci-relay.yml'], /__[A-Z_]+__/);
+  for (const [name, text] of Object.entries(all)) assert.ok(!text.includes(OLD), name);
+});
+
+test('without --add-missing a missing caller is only a warning, and nothing is written', () => {
+  const { root } = initialised();
+  gone(root, 'ocr-review.yml');
+  const result = runUpgrade(
+    { root, ref: NEW, checkoutCommit: NEW, skills: false },
+    { gh: ghKnowing({ [NEW]: NEW }) },
+  );
+  assert.ok(!exists(root, 'ocr-review.yml'));
+  assert.equal(result.files.filter((f) => f.status === 'created').length, 0);
+  assert.ok(result.warnings.some((w) => /ocr-review\.yml is missing.*--add-missing/.test(w)));
+});
+
+test('--add-missing writes nothing when this checkout is not the target commit', () => {
+  const { root } = initialised();
+  gone(root, 'ocr-review.yml');
+  const result = runUpgrade(
+    { root, ref: NEW, checkoutCommit: 'c'.repeat(40), skills: false, addMissing: true },
+    { gh: ghKnowing({ [NEW]: NEW }) },
+  );
+  assert.ok(!exists(root, 'ocr-review.yml'));
+  assert.ok(result.warnings.some((w) => /ocr-review\.yml missing and not added.*ccccccc/.test(w)));
+  const factory = fs.readFileSync(path.join(root, '.github', 'workflows', 'factory.yml'), 'utf8');
+  assert.ok(factory.includes(NEW), 'the existing pins still move');
+});
+
+test('--add-missing reports an unreadable config instead of guessing the CI list', () => {
+  const { root } = initialised();
+  gone(root, 'ocr-review.yml');
+  fs.writeFileSync(path.join(root, 'factory.config.yml'), 'nope: [\n');
+  const result = runUpgrade(
+    { root, ref: NEW, checkoutCommit: NEW, skills: false, addMissing: true },
+    { gh: ghKnowing({ [NEW]: NEW }) },
+  );
+  assert.ok(!exists(root, 'ocr-review.yml'));
+  assert.ok(result.warnings.some((w) => /ocr-review\.yml is missing and was not added/.test(w)));
+});
+
+test('--add-missing keeps a caller the project edited and one that does not call the factory', () => {
+  const { root } = initialised();
+  gone(root, 'ocr-review.yml');
+  const relay = path.join(root, '.github', 'workflows', 'factory-ci-relay.yml');
+  fs.writeFileSync(relay, `${fs.readFileSync(relay, 'utf8')}# local note\n`);
+  fs.writeFileSync(path.join(root, '.github', 'workflows', 'factory-digest.yml'), 'name: mine\n');
+  runUpgrade(
+    { root, ref: NEW, checkoutCommit: NEW, skills: false, addMissing: true },
+    { gh: ghKnowing({ [NEW]: NEW }) },
+  );
+  assert.ok(fs.readFileSync(relay, 'utf8').endsWith('# local note\n'));
+  assert.equal(workflows(root)['factory-digest.yml'], 'name: mine\n');
+});
+
+test('--add-missing with --dry-run reports the new file and writes nothing', () => {
+  const { root } = initialised();
+  gone(root, 'ocr-review.yml');
+  const result = runUpgrade(
+    { root, ref: NEW, checkoutCommit: NEW, skills: false, addMissing: true, dryRun: true },
+    { gh: ghKnowing({ [NEW]: NEW }) },
+  );
+  assert.equal(result.files.find((f) => f.path.endsWith('ocr-review.yml')).status, 'created');
+  assert.ok(!exists(root, 'ocr-review.yml'));
+});
+
+test('the script lists a new file and shows a diff only for the files it changed', () => {
+  const { root } = initialised();
+  gone(root, 'ocr-review.yml');
+  const lines = [];
+  const factoryHead = execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: path.join(__dirname, '..'),
+    encoding: 'utf8',
+  }).trim();
+  main(['--ref', factoryHead, '--no-skills', '--add-missing'], root, (l) => lines.push(l), {
+    gh: ghKnowing({ [factoryHead]: factoryHead }),
+  });
+  assert.match(lines.join('\n'), /created\s+\.github\/workflows\/ocr-review\.yml/);
+  assert.ok(exists(root, 'ocr-review.yml'));
+});
+
+test('the script has no diff to show when it only wrote a new file', () => {
+  const { root, git } = initialised();
+  const factoryHead = execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: path.join(__dirname, '..'),
+    encoding: 'utf8',
+  }).trim();
+  main(['--ref', factoryHead, '--no-skills'], root, () => {}, {
+    gh: ghKnowing({ [factoryHead]: factoryHead }),
+  });
+  git(['switch', '-q', '-c', 'feature/base']); // the installed pre-commit hook refuses main
+  git(['add', '-A']);
+  git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base']);
+  gone(root, 'ocr-review.yml');
+  const lines = [];
+  main(['--ref', factoryHead, '--no-skills', '--add-missing'], root, (l) => lines.push(l), {
+    gh: ghKnowing({ [factoryHead]: factoryHead }),
+  });
+  const out = lines.join('\n');
+  assert.match(out, /created\s+\.github\/workflows\/ocr-review\.yml/);
+  assert.doesNotMatch(out, /no diff against HEAD/, 'a new file is not reported as a failed diff');
+});
+
 test('the script prints the diff of what it changed', () => {
   const { root, git } = initialised();
   git(['switch', '-q', '-c', 'feature/x']);
@@ -212,6 +335,7 @@ test('parseArgs reads the flags and rejects the rest', () => {
     skills: false,
     dryRun: true,
   });
+  assert.deepEqual(parseArgs(['--add-missing']), { addMissing: true });
   assert.throws(
     () => parseArgs(['--ref']),
     (e) => e.userError && /needs a value/.test(e.message),
