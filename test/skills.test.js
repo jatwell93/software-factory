@@ -13,7 +13,7 @@ const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
 const body = (name) => read('skills', ...name.split('/'), 'SKILL.md');
 const lines = (name) => body(name).split(/\r?\n/);
 
-const VARIANTS = ['paul/run-spec'];
+const VARIANTS = ['gsd/run-spec', 'paul/run-spec'];
 
 test('the skills folder holds the five skills and the folders of spec-source variants', () => {
   assert.deepEqual(
@@ -145,8 +145,8 @@ test('babysit-pr starts itself for the owner’s own PR and stops at ready or sa
   assert.match(read('templates', 'agents-block.md'), /Your own pull requests[^\n]*babysit-pr <n>/);
 });
 
-test('both run-spec skills check for ignored source files before the push', () => {
-  for (const name of ['run-spec', 'paul/run-spec']) {
+test('every run-spec skill checks for ignored source files before the push', () => {
+  for (const name of ['run-spec', ...VARIANTS]) {
     const text = body(name);
     const push = text.indexOf('## 4. Check, push, open the PR');
     const step = text.slice(push, text.indexOf('2. `git push -u origin HEAD`.', push));

@@ -8,7 +8,7 @@
  * Usage:
  *   node factory-init.js [--ref <sha|v*>] [--owner <login>] [--default-branch <name>]
  *     [--gate <cmd>]... [--ci-workflow <name>]... [--review-bot <login>]...
- *     [--spec-source <openspec|paul>]
+ *     [--spec-source <openspec|paul|gsd>]
  *     [--apply-ruleset --ci-check <check name>...]
  *     [--force] [--adopt-hooks] [--dry-run] [--no-labels] [--no-adapter-setup]
  *     [--no-permissions]
