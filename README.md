@@ -20,7 +20,7 @@ You plan changes in a spec framework, and `init` wires the project to one (`--sp
 | -------------------------------------------------- | ------------------------------------ |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Wired, the default                   |
 | [PAUL](https://github.com/ChristopherKahler/paul)  | Wired, not yet run on a real project |
-| [GSD](https://github.com/open-gsd/gsd-core)        | Being considered for a future change |
+| [GSD](https://github.com/open-gsd/gsd-core)        | Wired, not yet run on a real project |
 | [fspec](https://github.com/sengac/fspec)           | Being considered for a future change |
 
 ## The idea in four lines

@@ -28,7 +28,7 @@ The factory builds from a spec source: the tool you plan a change in. Choose one
 | -------------------------------------------------- | --------------- | ------------------------------------------------- |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | `openspec`      | Wired, and the default. Five skills.              |
 | [PAUL](https://github.com/ChristopherKahler/paul)  | `paul`          | Wired, not yet run on a real project. Two skills. |
-| [GSD](https://github.com/open-gsd/gsd-core)        | none yet        | Being considered.                                 |
+| [GSD](https://github.com/open-gsd/gsd-core)        | `gsd`           | Wired, not yet run on a real project. Two skills. |
 | [fspec](https://github.com/sengac/fspec)           | none yet        | Being considered.                                 |
 
 `init` refuses any other `--spec-source` and lists the wired ones. Without the flag it uses OpenSpec and says so. Changing later means deleting `factory.config.yml` and running `init` again, so choose first. How each adapter maps changes and tasks is in the [reference](reference.md).
@@ -41,11 +41,11 @@ From the root of your project, on a branch (not `main`):
 node "$FACTORY_DIR/scripts/factory-init.js"
 ```
 
-It detects your stack, your owner and default branch, and your CI workflow names, then writes `factory.config.yml`, seven caller workflows pinned to the factory commit, the agent skills for your spec framework (five for OpenSpec, two for PAUL), a block in `AGENTS.md` and the git hooks; runs the spec source's own setup; and creates the labels. It lists every file it wrote, including the ones the spec source's setup created. It also checks your CI (see [the CI audit](owner-setup.md#the-ci-audit)) and prints a `warning: ci audit` line for each kind of independent check it cannot find.
+It detects your stack, your owner and default branch, and your CI workflow names, then writes `factory.config.yml`, seven caller workflows pinned to the factory commit, the agent skills for your spec framework (five for OpenSpec, two for PAUL or GSD), a block in `AGENTS.md` and the git hooks; runs the spec source's own setup; and creates the labels. It lists every file it wrote, including the ones the spec source's setup created. It also checks your CI (see [the CI audit](owner-setup.md#the-ci-audit)) and prints a `warning: ci audit` line for each kind of independent check it cannot find.
 
 If it cannot find a gate it stops and asks for one: pass `--gate "<test command>"` or `--ci-workflow "<workflow name>"`. `--dry-run` shows the plan and writes nothing. A second run changes nothing.
 
-A project with no root `package.json` (frontend and backend in subfolders, say) gets no detected gate: pass each with `--gate`, and set `runner.install` and the runtime versions in the config. `--ci-workflow` must name a workflow that really runs on pull requests: check its name under the repository's Actions tab. A workflow file GitHub cannot parse never shows up there, so the factory would wait for a CI run that never comes. `--spec-source paul` selects the [PAUL adapter](reference.md); see [pick your spec framework](#2-pick-your-spec-framework).
+A project with no root `package.json` (frontend and backend in subfolders, say) gets no detected gate: pass each with `--gate`, and set `runner.install` and the runtime versions in the config. `--ci-workflow` must name a workflow that really runs on pull requests: check its name under the repository's Actions tab. A workflow file GitHub cannot parse never shows up there, so the factory would wait for a CI run that never comes. `--spec-source paul` or `--spec-source gsd` selects that [adapter](reference.md); see [pick your spec framework](#2-pick-your-spec-framework).
 
 Open `factory.config.yml` and read it before you commit. The gates are what the agent must pass before it pushes.
 
@@ -92,6 +92,12 @@ gh pr create --label factory:security-alerts --label factory-ready
 ```
 
 Merging a plan pull request without both labels starts nothing (the Factory run logs `not a factory PR`). If that happens, start the change by hand with `gh workflow run Factory -f change_id=security-alerts`. `init` writes the same rule into your `AGENTS.md`, so the agent that opens the plan pull request has it.
+
+With `--spec-source gsd` it works the same way: plan the phase with `/gsd-plan-phase <N>`, commit `.planning/` on a branch, and open the plan pull request with those two labels (phase `20-health-version` is change `health-version`). GSD itself does not need to be in the repository, but `.planning/` does: `doctor` checks. To build a whole phase on one pull request, put `pr: per-change` in a `factory.yml` in the phase directory. To keep your own GSD sessions and the factory apart:
+
+- Do not run `/gsd-execute-phase` on a phase the factory is building.
+- Pull the default branch before you use GSD locally, so it sees what the factory finished.
+- When the factory has archived a phase, run `/gsd-verify-work <N>`. The factory does not do GSD's verification, and GSD marks the phase complete only after it.
 
 ## 6. Watch it build
 

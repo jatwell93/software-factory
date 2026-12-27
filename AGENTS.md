@@ -8,7 +8,7 @@ This repo is the factory: reusable workflows, scripts, skills and the `factory` 
 - `scripts/*.js`: one script per job (init, doctor, upgrade, router, digest, sweep, retry, escalate, pr-feedback). Each exports `main` and runs `runCli(main)` when called directly.
 - `lib/`: the logic the scripts and tests share. Put logic here, keep scripts thin.
 - `.github/workflows/`: reusable workflows. `templates/workflows/`: the thin callers `init` writes into a project.
-- `skills/`: the five agent skills copied into projects. `adapters/`: spec sources (OpenSpec, PAUL).
+- `skills/`: the five agent skills copied into projects. `adapters/`: spec sources (OpenSpec, PAUL, GSD).
 - `schema/`: the `factory.config.yml` schema. `docs/`: quickstart, guide, owner setup, plans.
 - `test/`: one `*.test.js` per module, run with `node --test`.
 

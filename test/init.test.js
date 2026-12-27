@@ -444,7 +444,9 @@ test('a new config without --spec-source says which framework it chose and what 
   assert.equal(result.notes.length, 1);
   assert.match(result.notes[0], /spec framework: openspec/);
   assert.match(result.notes[0], /paul/);
-  assert.match(result.notes[0], /GSD.*fspec.*not wired/);
+  assert.match(result.notes[0], /wired: openspec, paul, gsd/);
+  assert.match(result.notes[0], /fspec.*not wired/);
+  assert.doesNotMatch(result.notes[0], /GSD/, 'no longer named as planned');
 });
 
 test('choosing --spec-source, or keeping an existing config, prints no framework note', () => {
@@ -462,8 +464,8 @@ test('an unknown --spec-source is a usage error naming the wired ones, and write
   const { root, git } = project();
   const before = snapshot(root);
   assert.throws(
-    () => runInit({ root, ref: REF, specSource: 'gsd' }, fakeIo(git)),
-    (error) => error.userError && /have: openspec, paul/.test(error.message),
+    () => runInit({ root, ref: REF, specSource: 'fspec' }, fakeIo(git)),
+    (error) => error.userError && /have: openspec, paul, gsd/.test(error.message),
   );
   assert.deepEqual(snapshot(root), before);
 });

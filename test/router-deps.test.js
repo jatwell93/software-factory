@@ -205,10 +205,10 @@ test('readyComment mentions the configured owner', () => {
 
 test('loadAdapter names the adapters that exist when spec_source has none', () => {
   assert.equal(loadAdapter(config, { root: tempRoot() }).name, 'openspec');
-  const unknown = { ...config, spec_source: 'gsd' };
+  const unknown = { ...config, spec_source: 'fspec' };
   assert.throws(
     () => loadAdapter(unknown),
-    /"gsd" has no adapter installed \(have: openspec, paul\)/,
+    /"fspec" has no adapter installed \(have: openspec, paul, gsd\)/,
   );
 });
 

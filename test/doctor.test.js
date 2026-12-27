@@ -125,11 +125,11 @@ test('a spec_source with no adapter fails', () => {
   const file = path.join(root, 'factory.config.yml');
   fs.writeFileSync(
     file,
-    fs.readFileSync(file, 'utf8').replace('spec_source: openspec', 'spec_source: gsd'),
+    fs.readFileSync(file, 'utf8').replace('spec_source: openspec', 'spec_source: fspec'),
   );
   const result = find(runDoctor(root, { git, gh: healthyGh() }), 'adapter');
   assert.equal(result.status, 'fail');
-  assert.match(result.detail, /gsd/);
+  assert.match(result.detail, /fspec/);
 });
 
 test('a missing caller workflow fails and names it', () => {
