@@ -131,14 +131,14 @@ function summaryStatus(text) {
 }
 
 /**
- * One depends_on entry as a task id. GSD accepts a full plan id (`20-01`, also with
- * `-PLAN.md`) and the bare number of a plan in the same phase, which YAML may read as a
- * number: `07` arrives as 7.
+ * One depends_on entry as a task id. GSD accepts a plan id (`20-01`), also with its slug
+ * or file name (`20-01-auth`, `20-01-PLAN.md`), and the bare number of a plan in the same
+ * phase, which YAML may read as a number: `07` arrives as 7.
  */
 function dependencyId(value, phaseNum, where) {
   const text = String(value).trim();
   if (/^\d+$/.test(text)) return `${phaseNum}.${Number(text)}`;
-  const full = /^(\d+(?:\.\d+)?-\d+)(?:-PLAN)?(?:\.md)?$/i.exec(text);
+  const full = /^(\d+(?:\.\d+)?-\d+)(?:-\S+)?$/.exec(text);
   if (typeof value === 'string' && full) return taskIdOf(full[1]);
   throw new GsdFormatError(
     `${where}: depends_on ${JSON.stringify(value)} is not a plan id such as "01-03" or 03`,
@@ -273,7 +273,9 @@ function createGsdAdapter({
       .map((name) => PLAN_FILE.exec(name))
       .filter(Boolean)
       .map(([file, base, planId]) => {
-        const summary = `${base}-SUMMARY.md`;
+        // GSD's executor drops a plan's slug from the SUMMARY name, and GSD reads either.
+        const own = `${base}-SUMMARY.md`;
+        const summary = names.has(own) ? own : `${planId}-SUMMARY.md`;
         return {
           id: taskIdOf(planId),
           planId,

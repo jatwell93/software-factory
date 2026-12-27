@@ -23,6 +23,7 @@ merge is the only gate before production.
 - A **task** is a plan file. Task `20.3` is `<phase-dir>/20-03-PLAN.md`; a decimal phase
   works the same: task `2.1.1` is `02.1-01`. The prompt and the branch name use the
   dotted number, written `<task-number>` below; `<plan-id>` is the `20-03` form.
+  A plan file's name may add a slug (`20-03-auth-PLAN.md`); its `<plan-id>` does not.
 - A plan is **done** when `<phase-dir>/<plan-id>-SUMMARY.md` exists and its `status` is
   neither `blocked` nor `halted`. The roadmap may list the plans or only say `TBD`: the
   files decide.

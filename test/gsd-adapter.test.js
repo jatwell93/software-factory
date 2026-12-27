@@ -155,6 +155,27 @@ test('a dependency may be a bare number, a quoted one or a plan id with its suff
   );
 });
 
+test('a plan with a slug is matched by its number, in depends_on and in the SUMMARY name', () => {
+  const plans = {
+    '01-auth-hardening': '',
+    '02-api': 'depends_on: [19-01-auth-hardening]',
+    '03-ui': 'depends_on: ["19-02-api-PLAN.md"]',
+  };
+  const done = '---\nstatus: complete\n---\n';
+  const tasks = tasksWith(plans, {
+    '.planning/phases/19-card/19-01-SUMMARY.md': done,
+    '.planning/phases/19-card/19-02-api-SUMMARY.md': done,
+  });
+  assert.deepEqual(
+    tasks.map((t) => [t.id, t.done, t.blockedBy]),
+    [
+      ['19.1', true, []],
+      ['19.2', true, ['19.1']],
+      ['19.3', false, ['19.2']],
+    ],
+  );
+});
+
 test('a dependency that names nothing is an error, not a dropped edge', () => {
   assert.throws(() => tasksWith({ '01': 'depends_on: [09]' }), /19\.9, which has no file/);
   assert.throws(() => tasksWith({ '01': 'depends_on: [19.1]' }), /not a plan id/);
