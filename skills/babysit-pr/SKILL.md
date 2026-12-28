@@ -59,7 +59,7 @@ In a session with the owner, not a factory run, start this loop yourself right a
   tree; with a dirty one, stop and say so.
 - Stop as soon as the owner can merge, not only at step 5. After each read of the
   feedback run `node "$FACTORY_DIR/scripts/factory-status.js" <n>`. It exits 0 for
-  `ready` and for `safe`. On `safe`, only a quiet window or a bot that may never post
+  `ready` and for `safe`, never for a draft or a `WIP:` title. On `safe`, only a quiet window or a bot that may never post
   is outstanding: stop, and do not wait out the quiet window. A comment that lands
   after the merge opens a follow-up issue.
 - End with the verdict and the bots still outstanding, in one line the owner can act

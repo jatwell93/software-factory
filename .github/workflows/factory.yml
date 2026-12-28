@@ -59,8 +59,10 @@ name: Factory (reusable)
 #   * The factory's own code runs from a checkout outside the working tree, so
 #     the agent has no copy of it to edit.
 #
-# The action pushes as the Claude GitHub App, so CI runs on factory PRs (a push
-# made with the default GITHUB_TOKEN would not trigger other workflows).
+# The agent pushes as the Claude GitHub App, so CI and the reviewers run on every push.
+# A push made with the job's GITHUB_TOKEN does not do that: its CI waits for the
+# owner's approval, and pull_request_target workflows (the guard, OCR) never start. The
+# run job therefore removes that token from git just before the agent step.
 
 on:
   workflow_call:
@@ -396,6 +398,26 @@ jobs:
           PR: ${{ needs.route.outputs.pr }}
         run: |
           echo "sha=$(gh pr view "$PR" --json headRefOid --jq .headRefOid)" >> "$GITHUB_OUTPUT"
+
+      # actions/checkout leaves the job's GITHUB_TOKEN as an HTTP header in a file under
+      # RUNNER_TEMP, which .git/config includes through includeIf.gitdir. The action means
+      # to replace it with the app's token, but looks only at include.path, so the header
+      # stayed and every push went out as github-actions[bot]
+      # (anthropics/claude-code-action#1721). Not persist-credentials: false on the
+      # checkout: the fetches above need the token on a private repository. Last before
+      # the agent, because nothing after this point can fetch without the action's token.
+      - name: Remove the job token from git, so the agent pushes as the Claude app
+        shell: bash
+        run: |
+          key="http.$GITHUB_SERVER_URL/.extraheader"
+          git config --local --unset-all "$key" || true
+          for file in "$RUNNER_TEMP"/git-credentials-*.config; do
+            if [ -f "$file" ]; then git config --file "$file" --unset-all "$key" || true; fi
+          done
+          if git config --get-all "$key" > /dev/null; then
+            echo "::error::git still holds the job token: the agent would push as github-actions[bot], and no check or review would start on its pushes"
+            exit 1
+          fi
 
       - name: Run Claude
         id: claude

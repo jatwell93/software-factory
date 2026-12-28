@@ -9,7 +9,7 @@ name: OCR review
 #   OCR_LLM_URL, OCR_LLM_AUTH_TOKEN                    the primary provider
 #   OCR_FALLBACK_LLM_URL, OCR_FALLBACK_LLM_AUTH_TOKEN  the fallback provider
 # A public repository also needs an Actions policy that allows pull_request_target
-# and issue_comment for this file (Settings > Actions > Policies).
+# and issue_comment for this file (docs/owner-setup.md, "The Actions policy").
 
 on:
   pull_request_target:

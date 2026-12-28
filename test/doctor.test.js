@@ -59,6 +59,8 @@ function healthyGh(over = {}) {
     'secret list --json name --jq .[].name': 'CLAUDE_CODE_OAUTH_TOKEN',
     'repo view --json nameWithOwner --jq .nameWithOwner': 'octo/app',
     'api repos/octo/app/rules/branches/main': JSON.stringify(RULES),
+    'repo view --json visibility --jq .visibility': 'PRIVATE',
+    'api repos/octo/app/actions/policies': '{"total_count":0,"policies":[]}',
     ...over,
   };
   return (args) => {
@@ -451,4 +453,20 @@ test('a pin whose SHA contains 404 is not a failure when GitHub answers somethin
   assert.equal(result.status, 'skip');
   assert.match(result.detail, /Bad Gateway/);
   assert.doesNotMatch(result.detail, /Command failed/);
+});
+
+test('a public repository with no Actions policy fails: the required checks cannot start', () => {
+  const { root, git } = initialised();
+  const gh = healthyGh({ 'repo view --json visibility --jq .visibility': 'PUBLIC' });
+  const result = find(runDoctor(root, { git, gh }), 'actions policy');
+  assert.equal(result.status, 'fail');
+  for (const name of ['no-go-guard.yml', 'check-change-ids.yml', 'ocr-review.yml']) {
+    assert.ok(result.detail.includes(name), name);
+  }
+  assert.doesNotMatch(result.detail, /factory\.yml|ci\.yml/);
+  assert.match(result.fix, /Settings > Actions > Policies/);
+  assert.match(
+    result.fix,
+    /pull_request_target.*workflow_dispatch|workflow_dispatch.*pull_request_target/,
+  );
 });

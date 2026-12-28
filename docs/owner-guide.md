@@ -38,7 +38,7 @@ factory status 42       # one pull request; exit 0 when you can merge
 | --------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `ready`   | Checks pass, nothing unresolved, quiet window over          | Merge                                                                  |
 | `safe`    | Same, but a quiet window or a slow bot is still outstanding | Merge now. A late comment opens an issue                               |
-| `wait`    | Checks are still running                                    | Wait                                                                   |
+| `wait`    | Checks are still running, or it is a draft or still `WIP:`  | Wait                                                                   |
 | `blocked` | A check failed or a review item is unresolved               | Usually the factory fixes it. If not, see [stuck](#something-is-stuck) |
 | `done`    | Merged or closed                                            | Nothing                                                                |
 
@@ -126,5 +126,5 @@ The full table is in the [factory guide](factory-guide.md#when-it-stops).
 ## Next
 
 - [Factory guide](factory-guide.md): the funnel, the Autonomy block, what the factory will not do.
-- [Owner setup](owner-setup.md): secret, app, ruleset, approval policy.
+- [Owner setup](owner-setup.md): secret, app, Actions policy, ruleset, approval policy.
 - [Reference](reference.md): every script and workflow.

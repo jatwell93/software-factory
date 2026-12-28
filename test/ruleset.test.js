@@ -73,6 +73,20 @@ test('a branch with no ruleset gets one created, with no pull request opened', (
   assert.ok(!calls.some((c) => /^pr /.test(c)));
 });
 
+test('a public repository with no Actions policy gets no ruleset: the checks could never start', () => {
+  const { gh, sent } = fakeGh();
+  const asked = (args) => {
+    if (args.includes('visibility')) return 'PUBLIC';
+    if (args[1] === 'repos/octo/app/actions/policies') return '{"policies":[]}';
+    return gh(args);
+  };
+  const result = applyRuleset(config, ['check'], asked);
+  assert.equal(result.status, 'skipped');
+  assert.match(result.note, /no-go-guard\.yml, check-change-ids\.yml cannot start/);
+  assert.match(result.note, /Settings > Actions > Policies/);
+  assert.deepEqual(sent, []);
+});
+
 test('a branch that already requires everything is left alone', () => {
   const { gh, sent } = fakeGh({
     rules: rulesFor('factory/no-go-guard', 'factory/change-ids', 'check'),

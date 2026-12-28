@@ -69,6 +69,23 @@ test('an elapsed quiet window is not outstanding', () => {
   );
 });
 
+test('a WIP PR is a wait even when everything on it is green, and a failure still comes first', () => {
+  for (const quietUntil of [null, '2026-11-25T10:30:00Z']) {
+    const v = verdict(report({ quietUntil }), { now: NOW, wip: true });
+    assert.equal(v.level, 'wait');
+    assert.match(v.text, /still WIP/);
+    assert.doesNotMatch(v.text, /merge now/i);
+  }
+  assert.equal(verdict(report({ actionable: 1 }), { now: NOW, wip: true }).level, 'blocked');
+});
+
+test('a draft or a WIP: title exits 1; the same PR without either exits 0', () => {
+  const ask = (pr) => status({ pr: 7 }, { ...io({ 7: report() }, []), view: () => pr });
+  assert.equal(ask({ number: 7, title: 'WIP: feat: x', isDraft: false }), 1);
+  assert.equal(ask({ number: 7, title: 'feat: x', isDraft: true }), 1);
+  assert.equal(ask({ number: 7, title: 'feat: x', isDraft: false }), 0);
+});
+
 test('truncated threads cannot be called safe', () => {
   assert.equal(verdict(report({ threadsTruncated: true }), { now: NOW }).level, 'wait');
 });
@@ -128,6 +145,7 @@ test('the open PR list asks for 100, sorts oldest first, and says when it hit th
     few.map((p) => p.number),
     [1, 2, 3],
   );
+  assert.equal(calls[0].at(-1), 'number,title,isDraft', 'a draft is not mergeable');
   assert.ok(calls[0].includes('--limit') && calls[0][calls[0].indexOf('--limit') + 1] === '100');
   assert.equal(lines.length, 0);
   listOpenPrs(gh(OPEN_LIMIT), (m) => lines.push(m));
