@@ -57,9 +57,14 @@ test('the ruleset section says it is a branch ruleset, the order, the names and 
 test('init prints each owner step with the link to its section', () => {
   const steps = ownerSteps({ default_branch: 'main' });
   const joined = steps.join('\n');
-  for (const section of ['secret', 'app', 'ruleset', 'approval', 'factoryDir']) {
+  for (const section of ['secret', 'app', 'actionsPolicy', 'ruleset', 'approval', 'factoryDir']) {
     assert.ok(joined.includes(ownerDoc(section)), section);
   }
+  const at = (section) => steps.findIndex((s) => s.includes(ownerDoc(section)));
+  assert.ok(
+    at('actionsPolicy') < at('ruleset'),
+    'required while blocked, the checks stop every PR',
+  );
   const ruleset = steps.find((s) => s.includes(ownerDoc('ruleset')));
   assert.match(ruleset, /--apply-ruleset --ci-check/);
   assert.match(ruleset, /on main/);

@@ -189,6 +189,13 @@ test('the jobs that run no agent check out the default branch, never the PR', ()
   assert.equal(code.with['fetch-depth'], 0);
 });
 
+test('the job token leaves git right before the agent, after every step that fetches', () => {
+  const agent = run.steps.findIndex((s) => /claude-code-action/.test(s.uses));
+  const strip = indexOfStep(run, 'Remove the job token from git');
+  assert.equal(strip, agent - 1);
+  assert.equal(run.steps[strip].if, undefined, 'in every mode');
+});
+
 test('the late-comment job runs no agent, holds no Claude token, and queues per PR', () => {
   assert.equal(lateComment.needs, 'route');
   assert.equal(lateComment.if, "needs.route.outputs.mode == 'late-comment'");

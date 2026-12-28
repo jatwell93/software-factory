@@ -2,8 +2,8 @@
 /**
  * Can I merge yet? Prints one line per open pull request (or for one): ready, safe
  * to merge now (only a quiet window or a slow bot is outstanding), still waiting on
- * checks, or blocked by a failed check or unresolved review items. Run it from the
- * project's root, logged in to gh.
+ * checks or more work (a draft or `WIP:`), or blocked by a failed check or unresolved
+ * review items. Run it from the project's root, logged in to gh.
  *
  * Usage: node factory-status.js [<pr-number>]
  *
@@ -34,7 +34,16 @@ const OPEN_LIMIT = 100;
 /** Open PRs, oldest first. `gh pr list` stops at 30 without --limit, so say so at the cap. */
 function listOpenPrs(gh, log) {
   const rows = JSON.parse(
-    gh(['pr', 'list', '--state', 'open', '--limit', String(OPEN_LIMIT), '--json', 'number,title']),
+    gh([
+      'pr',
+      'list',
+      '--state',
+      'open',
+      '--limit',
+      String(OPEN_LIMIT),
+      '--json',
+      'number,title,isDraft',
+    ]),
   ).sort((a, b) => a.number - b.number);
   if (rows.length >= OPEN_LIMIT) log(`showing the first ${OPEN_LIMIT} open pull requests only`);
   return rows;
@@ -72,7 +81,8 @@ function main(argv = process.argv.slice(2), root = process.cwd(), log = console.
     {
       listOpen: () => listOpenPrs(gh, log),
       listEscalations: config ? () => listEscalations(gh, config.labels.needs_human) : undefined,
-      view: (number) => JSON.parse(gh(['pr', 'view', String(number), '--json', 'number,title'])),
+      view: (number) =>
+        JSON.parse(gh(['pr', 'view', String(number), '--json', 'number,title,isDraft'])),
       report: (number) => fetchReport(number, options),
       bots: config ? config.review_bots || [] : [],
       botChecks: config ? config.review_bot_checks || {} : {},

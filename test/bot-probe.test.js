@@ -136,6 +136,8 @@ function doctorGh(ref, probeGh) {
       'factory-ready\nneeds-human\nfactory-retry\nfactory-retrying\nfactory-digest',
     'secret list --json name --jq .[].name': 'CLAUDE_CODE_OAUTH_TOKEN',
     'repo view --json nameWithOwner --jq .nameWithOwner': 'octo/app',
+    'repo view --json visibility --jq .visibility': 'PRIVATE',
+    'api repos/octo/app/actions/policies': '{"total_count":0,"policies":[]}',
     'api repos/octo/app/rules/branches/main': JSON.stringify([
       {
         type: 'required_status_checks',

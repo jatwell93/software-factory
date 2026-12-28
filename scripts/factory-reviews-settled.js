@@ -7,7 +7,8 @@
  * Usage: node scripts/factory-reviews-settled.js [<pr> [--wait]]
  *   with a PR number, only that PR; without, every open factory PR (the
  *   scheduled run, which also ends a quiet window no event announces).
- *   --wait: keep checking the PR every minute until it settles (at most 40 minutes).
+ *   --wait: keep checking the PR every minute until it settles (at most 40 minutes),
+ *   also past the timeout while checks run or the quiet window is open.
  *
  * The status is posted only when its state or description changed, so a frequent
  * run does not fill the PR with identical statuses.
@@ -118,8 +119,17 @@ const POLL_SECONDS = 60;
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
+ * True while time alone will change where the PR stands. The timeout turns the status to
+ * success with checks still running, and the factory does nothing on such a PR: a run
+ * that stopped there would leave nobody to ask it again when the checks end.
+ */
+const stillMoving = (status, report) =>
+  status.state === 'pending' ||
+  report.waitingOn.some((what) => what === 'checks' || what === 'quiet window');
+
+/**
  * One pass over the open factory PRs (or the one given): posts each status that changed.
- * @returns {{number: number, state: string, head: string}[]} Where each PR stands.
+ * @returns {{number: number, moving: boolean, head: string}[]} Where each PR stands.
  */
 function settleOnce(arg, { config, gh, feedback, log, now, asked }) {
   const { changeFromLabels } = createRouter(config);
@@ -133,7 +143,7 @@ function settleOnce(arg, { config, gh, feedback, log, now, asked }) {
       now,
     });
     if (!status) continue;
-    found.push({ number: pr.number, state: status.state, head: report.head });
+    found.push({ number: pr.number, moving: stillMoving(status, report), head: report.head });
     const rows = statusesOf(gh, report.head);
     recoverStatuses(gh, config, pr.number, report, rows, now, log, asked);
     const current = currentStatus(rows);
@@ -176,7 +186,7 @@ function main(argv = process.argv.slice(2), io = {}) {
   if (!wait) return 0;
   const sleep = io.sleep || sleepSync;
   const deadline = started + MAX_WAIT_MINUTES * 60000;
-  while (last && last.state === 'pending' && clock() < deadline) {
+  while (last && last.moving && clock() < deadline) {
     sleep(POLL_SECONDS * 1000);
     const [again] = settleOnce(arg, { ...deps, now: clock() });
     if (!again || again.head !== last.head) break; // closed, or a push the newer run owns

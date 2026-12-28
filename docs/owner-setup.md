@@ -24,6 +24,25 @@ The agent action authenticates to GitHub through the Claude GitHub App, so the a
 
 `doctor` cannot see installations, so it always reports this step as skipped. If it is missing, a factory run fails at the Claude step.
 
+## The Actions policy
+
+Public repositories only; a private one needs nothing here. Since 2 December 2026 GitHub does not start a `pull_request_target` workflow in a public repository unless an Actions policy allows it. Three of the factory's workflows use that event: `no-go-guard.yml` and `check-change-ids.yml`, which post the two checks the ruleset requires, and `ocr-review.yml`. Blocked, they end as `startup_failure` and post nothing, so with the ruleset in place **no pull request can merge**. Do this before the ruleset.
+
+**Settings > Actions > Policies > New policy**:
+
+- **Name:** anything, for example `factory`. **Enforcement:** Active. (A new policy can be saved as disabled; check it.)
+- **Target:** only these files, never all workflows:
+  - `.github/workflows/no-go-guard.yml`
+  - `.github/workflows/check-change-ids.yml`
+  - `.github/workflows/ocr-review.yml`
+- **Allowed events:** `pull_request_target`, `workflow_dispatch` (the factory starts a missed check with it) and `issue_comment` (for `/open-code-review`).
+
+A policy blocks every event it does not list, for every file it targets. One that targets all workflows and allows only these three stops CI, the factory, `reviews-settled` and your deploys, with no error beyond "workflow file issue". A run that failed to start cannot be re-run: close and reopen the pull request, or push a commit.
+
+In practice, once one active policy allows `pull_request_target`, GitHub also starts the `pull_request_target` workflows no policy names. That is not documented, so name all three.
+
+`doctor` reads the policies and reports `actions policy`: `FAIL` when a policy stops one of your workflows or a public repository has none. `init --apply-ruleset` refuses for the same reasons. To look yourself: `gh api repos/OWNER/REPO/actions/policies`, then the same with `/ID` for its files and events.
+
 ## The branch ruleset
 
 The factory needs `main` (your default branch) to refuse unchecked changes. This is a **branch ruleset**, not a tag ruleset and not a classic "branch protection rule": `doctor` reads rulesets only.
@@ -38,7 +57,7 @@ factory init --apply-ruleset --ci-check check
 
 It creates one ruleset named `software-factory` through the GitHub API: `factory/no-go-guard`, `factory/change-ids` and your checks required, force pushes and deletion blocked, no bypass. A second run changes nothing; if the ruleset is there but lacks a check, it updates it. You need admin rights on the repository. Run `doctor` after: `ruleset checks`, `ruleset gate` and `force pushes` should read `ok`.
 
-It refuses until the factory's check workflows are on the default branch. Required earlier, a check could never report and the `init` pull request could not merge. The API takes a check name that has not run yet, so you do not need a throwaway pull request first.
+It refuses until the factory's check workflows are on the default branch. Required earlier, a check could never report and the `init` pull request could not merge. It also refuses while [an Actions policy](#the-actions-policy) keeps them from starting. The API takes a check name that has not run yet, so you do not need a throwaway pull request first.
 
 ### By hand
 
@@ -94,7 +113,7 @@ What to do about a gap depends on the project. `doctor` says which it thinks you
 
 ## The approval policy
 
-**Settings > Actions > General** sets whether workflow runs started by a bot wait for you. Under the default policy a later push by `github-actions[bot]` to a factory pull request can run as `action_required` until you click **Approve and run workflows**. The factory does not depend on the setting; decide it after you have seen whether your repository shows the prompt (a private repository may not).
+**Settings > Actions > General** sets whether workflow runs started by a bot wait for you. The factory pushes as the Claude GitHub App, and in a public repository those runs start on their own. A push by `github-actions[bot]` is different: its runs wait as `action_required` until you click **Approve and run workflows**, and `pull_request_target` workflows such as OCR do not start at all. If a factory pull request shows that prompt, look at who pushed (`gh api repos/OWNER/REPO/activity`): `github-actions[bot]` means a pin from before the fix, so upgrade it.
 
 On a private repository the first factory push needs that click: GitHub holds the run until you approve it, and the factory cannot approve it for you. Open the pull request's **Checks** tab and click **Approve and run workflows**.
 
@@ -151,7 +170,7 @@ To switch, say from Sentry to Cursor Bugbot or CodeRabbit:
 
 Two things to check for each bot:
 
-- **Does it post when it finds nothing?** By default the factory counts a bot as done only when it leaves a review, a comment or a thread. A bot that comments only when it finds a problem then makes every clean pull request wait the full timeout. Name the check run it finishes on every pull request in `review_bot_checks` and the factory counts the bot as done when that check has finished (passed, failed or skipped):
+- **Does it post when it finds nothing?** By default the factory counts a bot as done only when it leaves a review, a comment or a thread. A bot that comments only when it finds a problem then makes every clean pull request wait the full timeout. Name the check run it finishes on every pull request in `review_bot_checks` and the factory counts the bot as done when that check has finished (passed, failed or skipped) on the latest push. Its comments then no longer count, because they stay on the pull request and a review of the first push would pass for one of every later push:
 
   ```yaml
   review_bots: [sentry, cursor]
@@ -162,7 +181,7 @@ Two things to check for each bot:
 
   Use the check name exactly as the pull request's checks list shows it. A bot with no entry is waited for as before. `factory doctor` checks every entry: it warns about a bot that is not in `review_bots`, and about a check name that appeared on none of the last 30 merged pull requests (a typo, or a bot not installed here). Run it after any bot change. If a bot has neither comments nor a check run, leave it out of `review_bots` or lower `reviews_timeout_minutes`: its findings still start a babysit pass.
 
-- **Does it comment on every push?** A bot that reviews only the first push of a pull request leaves a later push waiting for a review that will not come. Same remedy.
+- **Does it review every push?** Without a `review_bot_checks` entry, one post anywhere on the pull request counts for good, so a later push the bot never looked at still settles. With an entry, a bot whose check runs only on the first push makes every later push wait out the timeout.
 
 `doctor` does not check the bot logins: a wrong login means a wait until the timeout and nothing worse.
 
@@ -223,12 +242,11 @@ review_bot_checks:
 
 Notes:
 
-- A public repository needs an Actions policy that allows `pull_request_target` and `issue_comment` for `ocr-review.yml` (Settings, Actions, Policies). GitHub blocks `pull_request_target` by default in public repositories since 2 December 2026.
-- **Target only `.github/workflows/ocr-review.yml` in that policy.** A policy that targets all workflows and allows only those two events blocks every other event in the repository: `pull_request`, `push`, `pull_request_review`, `schedule`, `workflow_run` and `workflow_dispatch`. CI, the factory, `reviews-settled` and your deploys then end as `startup_failure` with no error beyond "workflow file issue", and a run that failed to start cannot be re-run: open a new event (close and reopen the PR, or push a commit). To tell: `gh api repos/OWNER/REPO/actions/policies` lists the policies, and `gh api repos/OWNER/REPO/actions/policies/ID` shows `workflow_path` (it must not be `~ALL`).
+- A public repository needs [an Actions policy](#the-actions-policy) that allows `pull_request_target` and `issue_comment` for `ocr-review.yml`.
 - OCR reviews a pull request only when its head is in the same repository as its base. A fork's pull request is skipped, so a stranger cannot spend your LLM quota; the workflow never runs a fork's code either way. A trigger comment from an owner, member or collaborator still reviews a fork's pull request.
 - OCR does not review a pull request opened by Dependabot (`dependabot[bot]`): a version bump costs LLM quota and your required checks already judge it. To get a review of one anyway, comment `/open-code-review` on it.
 - OCR is pinned to a commit SHA and a CLI version in the reusable workflow, so a new release changes nothing until the factory moves the pin. Nothing from the pull request is checked out or run, and OCR takes no rules file from the PR.
-- `github-actions` counts as having posted on any workflow comment, not only OCR's. The `review_bot_checks` entry keeps a clean pull request from waiting, but it does not prove OCR ran: look at the check.
+- Keep the `review_bot_checks` entry. Without it any workflow comment by `github-actions` counts as OCR's review. With it, only OCR's own check on the latest push counts. A review you ask for with `/open-code-review` leaves no check on the pull request, so it does not count, and OCR updates its first summary comment instead of adding one.
 - A finding OCR posts after the owner merged does not open a late-comment issue, because the factory ignores `github-actions[bot]` there.
 
 ### Restricting who may start a run

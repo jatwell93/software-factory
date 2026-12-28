@@ -63,6 +63,29 @@ test('a bot whose mapped check has finished counts as reported without posting',
   assert.match(s.description, /all 2 review bot\(s\) have reported/);
 });
 
+test('a mapped bot is judged by its check on the head, not by what it posted on an earlier push', () => {
+  const botChecks = { 'github-actions': 'ocr / OCR review' };
+  const bots = ['github-actions'];
+  const old = report({ posters: ['github-actions'], finishedChecks: ['check'] });
+  assert.deepEqual(settledStatus(old, { ...options(at(5), bots), botChecks }), {
+    state: 'pending',
+    description: 'Waiting on: github-actions',
+  });
+  assert.equal(
+    settledStatus(old, { ...options(at(30), bots), botChecks }).description,
+    'Timed out after 30m: no review from github-actions',
+  );
+  const seen = report({ finishedChecks: ['ocr / OCR review'] });
+  assert.equal(settledStatus(seen, { ...options(at(5), bots), botChecks }).state, 'success');
+});
+
+test('a timed-out status names the missing bot and what still runs, so it changes when that ends', () => {
+  const text = (waitingOn) =>
+    settledStatus(report({ waitingOn, posters: ['sentry'] }), options(at(31))).description;
+  assert.match(text(['checks']), /no review from copilot-pull-request-reviewer; still checks$/);
+  assert.notEqual(text(['checks']), text([]));
+});
+
 test('a mapped check that is still running, or absent, does not count', () => {
   const botChecks = { sentry: 'Seer Code Review' };
   const base = { posters: ['copilot-pull-request-reviewer'] };
@@ -447,6 +470,24 @@ test('--wait ends at once when the PR is already settled, and never past 40 minu
   const long = { extra: { config: configWith('reviews_timeout_minutes: 600') } };
   const { sleeps } = waiting([quiet], long);
   assert.equal(sleeps.length, 40);
+});
+
+test('--wait goes on past the timeout while checks run, and asks the factory again when they end', () => {
+  // The first live run: approved late, so already timed out when it started, with CI running.
+  const running = report({ waitingOn: ['checks', 'quiet window'] });
+  const late = { start: at(135), extra: { now: at(135) } };
+  const { sleeps, calls, lines } = waiting([running, running, quiet, report()], late);
+  assert.equal(sleeps.length, 3);
+  assert.ok(lines.includes('#9: success (Timed out after 30m: still checks, quiet window)'));
+  assert.ok(lines.includes('#9: success (Quiet window over; no review bots set)'));
+  const asked = dispatches(calls).filter((c) => c[2] === 'factory.yml');
+  assert.ok(asked.length >= 2, 'the pass asked for while CI ran did nothing');
+  assert.equal(calls.at(-1)[2], 'factory.yml', 'the last thing it does is ask');
+});
+
+test('--wait does not poll for truncated threads, which no wait will change', () => {
+  const late = { start: at(31), extra: { now: at(31) } };
+  assert.deepEqual(waiting([report({ waitingOn: ['truncated threads'] })], late).sleeps, []);
 });
 
 test('--wait stops when the head moved: the newer push has its own run', () => {
