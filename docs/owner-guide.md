@@ -4,12 +4,23 @@ The daily routine, in one page. You plan and merge; the factory does the rest. N
 
 ## One-time: a short command
 
-Every command below is `factory <command>`. Add this to your shell profile once:
+Every command below is `factory <command>`. Add this to your shell profile once, with the path of your checkout.
 
-```
-export FACTORY_DIR=/path/to/software-factory
+bash (`~/.bashrc`):
+
+```bash
+export FACTORY_DIR="$HOME/path/to/software-factory"
 alias factory='node "$FACTORY_DIR/bin/factory.js"'
 ```
+
+PowerShell (the file `$PROFILE` names; `notepad $PROFILE` opens it):
+
+```powershell
+$env:FACTORY_DIR = "$HOME/path/to/software-factory"
+function factory { node "$env:FACTORY_DIR/bin/factory.js" @args }
+```
+
+Every `factory` command below is then the same in both.
 
 Run `factory` from your project's root, logged in to `gh`.
 
@@ -90,7 +101,7 @@ Every gap prints the command that fixes it. `FAIL` needs action; `warn` can wait
 factory upgrade --ref <sha|v*>
 ```
 
-To move all of them, list each project's path in `~/.factory-consumers` (one per line) and run:
+To move all of them, list each project's path in `$HOME/.factory-consumers` (one per line) and run:
 
 ```
 factory pin-sync --dry-run     # shows the plan
@@ -112,14 +123,14 @@ Details: [review bots](owner-setup.md#review-bots).
 
 ## Something is stuck
 
-| Symptom                                                      | Do                                                                                                                                             |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| A PR has `needs-human` and a "stuck" comment                 | It conflicts with the default branch, or sat idle a day with a failing or unfinished check. The factory skips it                               | Open it, **Update branch** (or fix the check), then remove the label by hand |
-| Nothing has happened for hours                               | Wait; the hourly check is late. Then `factory status <pr>`                                                                                     |
-| A required check says "Waiting for status"                   | Wait ten minutes, or close and reopen the pull request                                                                                         |
-| A run failed and the tracking issue lists "refused" commands | The agent was refused a tool call and made nothing. Add the command to `gates` (its own pull request). The factory retries once, then asks you |
-| "Branch is out of date"                                      | **Update branch** on the pull request, then merge                                                                                              |
-| `doctor` says `FAIL`                                         | Run the command it prints                                                                                                                      |
+| Symptom                                                      | Do                                                                                                                                                                                             |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A PR has `needs-human` and a "stuck" comment                 | It conflicts with the default branch, or sat idle a day with a failing or unfinished check. The factory skips it. Open it, **Update branch** (or fix the check), then remove the label by hand |
+| Nothing has happened for hours                               | Wait; the hourly check is late. Then `factory status <pr>`                                                                                                                                     |
+| A required check says "Waiting for status"                   | Wait ten minutes, or close and reopen the pull request                                                                                                                                         |
+| A run failed and the tracking issue lists "refused" commands | The agent was refused a tool call and made nothing. Add the command to `gates` (its own pull request). The factory retries once, then asks you                                                 |
+| "Branch is out of date"                                      | **Update branch** on the pull request, then merge                                                                                                                                              |
+| `doctor` says `FAIL`                                         | Run the command it prints                                                                                                                                                                      |
 
 The full table is in the [factory guide](factory-guide.md#when-it-stops).
 

@@ -2,6 +2,8 @@
 
 What only the repository's owner can do after `init`, in the order to do it. `init` prints the short form of these steps; `doctor` checks them and prints the matching part of this page for each gap.
 
+Commands here are written for bash. In PowerShell, write `$env:FACTORY_DIR` where you see `$FACTORY_DIR`; the rest of each command is the same.
+
 The order matters, mainly for the ruleset: see [the branch ruleset](#the-branch-ruleset).
 
 ## The secret
@@ -121,7 +123,7 @@ On a private repository the first factory push needs that click: GitHub holds th
 
 `init` adds read-only rules to the project's `.claude/settings.json` (under `permissions.allow`), so the agent stops asking before each factory command. Nothing else in the file changes, and a second run adds only what is missing. Skip it with `--no-permissions`. `doctor` warns when a rule is missing. The file is a protected path, so it goes in the same pull request as the rest of `init`.
 
-The rules name `$FACTORY_DIR`, written as the skills write it, so the file holds no path of yours. Your shell must set `FACTORY_DIR` ([below](#factory_dir)).
+The rules name `$FACTORY_DIR`, written as the skills write it, so the file holds no path of yours. Your shell must set `FACTORY_DIR` ([below](#factory_dir)). The rules cover commands run in bash; the same command in PowerShell (`$env:FACTORY_DIR`) matches none of them and still asks.
 
 | Allowed                                | Why it is safe                                                                                                |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -189,8 +191,16 @@ Two things to check for each bot:
 
 Pass each bot you want the factory to wait for with `--review-bot` (repeat it; any login works, so this is also the write-in). `init` lowercases it, drops a `[bot]` suffix and writes `review_bots`:
 
-```
+bash:
+
+```bash
 node "$FACTORY_DIR/scripts/factory-init.js" --review-bot copilot-pull-request-reviewer --review-bot cursor
+```
+
+PowerShell:
+
+```powershell
+node "$env:FACTORY_DIR/scripts/factory-init.js" --review-bot copilot-pull-request-reviewer --review-bot cursor
 ```
 
 `init` never overwrites an existing `factory.config.yml`: on a project that has one, `--review-bot` is ignored with a warning, and you edit `review_bots` by hand as above.
@@ -275,4 +285,20 @@ Do not make the edit on the factory branch: the guard fails, and it stays failed
 
 ## FACTORY_DIR
 
-To run the factory's scripts and skills from your own machine (`factory-new-change.js`, `pr-feedback.js`, `cleanup-merged.js`, `factory-doctor.js`, `factory-upgrade.js`), set the environment variable `FACTORY_DIR` to a checkout of <https://github.com/jatwell93/software-factory>, then call `node "$FACTORY_DIR/scripts/<name>.js"`.
+To run the factory's scripts and skills from your own machine (`factory-new-change.js`, `pr-feedback.js`, `cleanup-merged.js`, `factory-doctor.js`, `factory-upgrade.js`), set the environment variable `FACTORY_DIR` to a checkout of <https://github.com/jatwell93/software-factory>, then call the script.
+
+bash:
+
+```bash
+export FACTORY_DIR="$HOME/path/to/software-factory"
+node "$FACTORY_DIR/scripts/<name>.js"
+```
+
+PowerShell:
+
+```powershell
+$env:FACTORY_DIR = "$HOME/path/to/software-factory"
+node "$env:FACTORY_DIR/scripts/<name>.js"
+```
+
+To set it in every new terminal, see [the short command](owner-guide.md#one-time-a-short-command).
