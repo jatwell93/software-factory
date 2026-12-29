@@ -78,8 +78,10 @@ jobs:
 
       - name: Check the ids of the change folders the PR touches
         run: |
+          # Only the paths the PR leaves behind: a deleted file, or the old name of a
+          # moved one, is a change being archived or renamed away, which never runs.
           gh api "repos/$REPO/pulls/$PR_NUMBER/files" --paginate \
-            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/pr-files.txt"
+            --jq '.[] | select(.status != "removed") | .filename' > "$RUNNER_TEMP/pr-files.txt"
           # A dispatch read the head first: if a push landed since, the files are the
           # new head's, and that push's own run judges it.
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] &&
