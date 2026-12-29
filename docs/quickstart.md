@@ -10,13 +10,27 @@ From an empty checkout to your first factory pull request. Allow about an hour, 
 
 Everything the factory does to your repository runs in GitHub Actions. Your machine runs three commands (`init`, `doctor`, `new-change`) and your own Claude sessions.
 
+Where bash and PowerShell differ, both are shown. A command shown once works in either.
+
 ## 1. Get the factory
 
-```
+bash:
+
+```bash
 git clone https://github.com/jatwell93/software-factory
 cd software-factory && npm ci
 export FACTORY_DIR="$PWD"
 ```
+
+PowerShell:
+
+```powershell
+git clone https://github.com/jatwell93/software-factory
+cd software-factory; npm ci
+$env:FACTORY_DIR = "$PWD"
+```
+
+This sets `FACTORY_DIR` for the current terminal only. To keep it, add it to your shell profile: see [the short command](owner-guide.md#one-time-a-short-command).
 
 Pin to a release tag (`v*`) or a full 40-character commit SHA, never a branch. `init` uses the commit your checkout is on, so check out the tag you want first and make sure it is pushed.
 
@@ -37,8 +51,16 @@ The factory builds from a spec source: the tool you plan a change in. Choose one
 
 From the root of your project, on a branch (not `main`):
 
-```
+bash:
+
+```bash
 node "$FACTORY_DIR/scripts/factory-init.js"
+```
+
+PowerShell:
+
+```powershell
+node "$env:FACTORY_DIR/scripts/factory-init.js"
 ```
 
 It detects your stack, your owner and default branch, and your CI workflow names, then writes `factory.config.yml`, seven caller workflows pinned to the factory commit, the agent skills for your spec framework (five for OpenSpec, two for PAUL or GSD), a block in `AGENTS.md` and the git hooks; runs the spec source's own setup; and creates the labels. It lists every file it wrote, including the ones the spec source's setup created. It also checks your CI (see [the CI audit](owner-setup.md#the-ci-audit)) and prints a `warning: ci audit` line for each kind of independent check it cannot find.
@@ -57,12 +79,20 @@ Open `factory.config.yml` and read it before you commit. The gates are what the 
 2. Check the Claude GitHub App covers the repository.
 3. Commit what `init` wrote in one pull request and merge it. Only the files `init` listed: check `git status` first, so a stray folder or compiled file does not ride along. The factory's checks that run from the default branch do not exist yet, so only `factory/reviews-settled` runs on this pull request, and it ends green with "nothing to settle". On a pin older than the fix it fails with "cannot read factory.config.yml": ignore it, it is not a required check.
 4. Public repository only: add [an Actions policy](owner-setup.md#the-actions-policy) that lets the factory's checks start. Without it they never report, and the next step refuses.
-5. Add the branch ruleset on `main` (the factory's two checks, your CI check, no force pushes) with one command, from the project's root: `factory init --apply-ruleset --ci-check <your CI check name>`. The name is the one in a pull request's checks list. It refuses until step 3 is merged. By hand instead: [owner setup](owner-setup.md#by-hand).
+5. Add the branch ruleset on `main` (the factory's two checks, your CI check, no force pushes) with one command, from the project's root: `factory init --apply-ruleset --ci-check <your CI check name>` (`factory` is [the short command](owner-guide.md#one-time-a-short-command)). The name is the one in a pull request's checks list. It refuses until step 3 is merged. By hand instead: [owner setup](owner-setup.md#by-hand).
 
 Then run `doctor` from the project's root:
 
-```
+bash:
+
+```bash
 node "$FACTORY_DIR/scripts/factory-doctor.js"
+```
+
+PowerShell:
+
+```powershell
+node "$env:FACTORY_DIR/scripts/factory-doctor.js"
 ```
 
 Each line reads `ok`, `warn`, `FAIL` or `skip`, and each gap prints the command that fixes it. A `ci audit` line names the kinds of independent CI check your project lacks (tests, lint or type check, security scan, secrets scan, dependency updates). It only warns, but those checks are what decide what may merge, so it is worth acting on before the first task: see [the CI audit](owner-setup.md#the-ci-audit). `skip` for the Claude GitHub App is normal: a script cannot see installations. Carry on when nothing says `FAIL`.
@@ -73,8 +103,16 @@ If you use a review bot (Copilot, CodeScene, Cursor Bugbot, CodeRabbit, Sentry),
 
 Pick something small: one or two tasks, no new dependency, nothing in a protected path.
 
-```
+bash:
+
+```bash
 node "$FACTORY_DIR/scripts/factory-new-change.js" add-health-check --title "Add a health check"
+```
+
+PowerShell:
+
+```powershell
+node "$env:FACTORY_DIR/scripts/factory-new-change.js" add-health-check --title "Add a health check"
 ```
 
 This creates `openspec/changes/add-health-check/` with a `proposal.md` and an empty `tasks.md`. The id is lowercase letters, digits and hyphens, at most 42 characters; the command refuses anything else and writes nothing.
@@ -110,7 +148,7 @@ If nothing happens for a while, see [When it stops](factory-guide.md#when-it-sto
 
 - **A run fails and the tracking issue lists refused commands.** The agent was refused a tool call and made nothing. Usually a gate command is missing from `gates`. The factory retries once, then asks you. A run that is refused a call but still opens its pull request stays `success`: its log has the `denied:` lines.
 - **A required check stays "Waiting for status".** Close and reopen the pull request. The factory also re-posts the two statuses after ten minutes.
-- **`needs-human` appears on the tracking issue.** The factory asked you a question or reached an owner task. Do it, then remove the label.
+- **`needs-human` appears on the tracking issue.** The factory asked you a question or reached an owner task. Do it, then reply on the tracking issue: within the hour the factory removes the label and carries on.
 - **The first push of a private repository stays "Waiting for approval".** Click **Approve and run workflows** on the pull request's Checks tab.
 
 ## Next
